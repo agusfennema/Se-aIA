@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BrailleCell } from "./components/BrailleCell";
 import { senaiaApi } from "./services/api";
+import { useProgress } from "./hooks/useProgress";
+import { speakText } from "./utils/speech";
 
 const TABS = [
   { id: "braille", label: "1. Academia Braille" },
@@ -13,6 +15,7 @@ const TABS = [
 export default function App() {
   const [activeTab, setActiveTab] = useState("braille");
   const [backendOk, setBackendOk] = useState(null);
+  const tabRefs = useRef([]);
 
   // Braille
   const [alphabet, setAlphabet] = useState([]);
@@ -22,18 +25,27 @@ export default function App() {
 
   // LSA
   const [vocabulary, setVocabulary] = useState([]);
+  const [lsaCategory, setLsaCategory] = useState("");
+  const [lsaSearch, setLsaSearch] = useState("");
 
   // Juegos
   const [exercises, setExercises] = useState([]);
-  const [exerciseResults, setExerciseResults] = useState({});
 
   // Asistente
   const [question, setQuestion] = useState("");
   const [level, setLevel] = useState("inicial");
   const [assistantResponse, setAssistantResponse] = useState(null);
 
-  // Progreso local del MVP
-  const [completedLetters, setCompletedLetters] = useState([]);
+  // Progreso persistente (localStorage)
+  const {
+    completedLetters,
+    exerciseResults,
+    markLetterCompleted,
+    saveExerciseResult,
+    resetProgress,
+  } = useProgress();
+
+  const [resetNotice, setResetNotice] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
@@ -55,6 +67,33 @@ export default function App() {
     [alphabet, selectedLetter]
   );
 
+  const filteredVocabulary = useMemo(() => {
+    const term = lsaSearch.trim().toLowerCase();
+    return vocabulary.filter((item) => {
+      const matchesCat = !lsaCategory || item.categoria === lsaCategory;
+      const matchesTerm =
+        !term ||
+        item.expresion?.toLowerCase().includes(term) ||
+        item.contexto_linguistico?.toLowerCase().includes(term) ||
+        item.descripcion_accesible?.toLowerCase().includes(term);
+      return matchesCat && matchesTerm;
+    });
+  }, [vocabulary, lsaCategory, lsaSearch]);
+
+  const lsaCategories = useMemo(() => {
+    const set = new Set(vocabulary.map((item) => item.categoria).filter(Boolean));
+    return Array.from(set);
+  }, [vocabulary]);
+
+  const handleTabKeyDown = (e, index) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const delta = e.key === "ArrowRight" ? 1 : -1;
+    const nextIndex = (index + delta + TABS.length) % TABS.length;
+    setActiveTab(TABS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   const toggleDot = (dot) => {
     setUserDots((prev) =>
       prev.includes(dot) ? prev.filter((d) => d !== dot) : [...prev, dot]
@@ -68,9 +107,8 @@ export default function App() {
       const res = await senaiaApi.validateBraille(selectedLetter, userDots);
       setBrailleFeedback(res.retroalimentacion);
       if (res.correcto) {
-        setCompletedLetters((prev) =>
-          prev.includes(selectedLetter) ? prev : [...prev, selectedLetter]
-        );
+        markLetterCompleted(selectedLetter);
+        setResetNotice("");
       }
     } catch (err) {
       setErrorMsg(err.message);
@@ -81,7 +119,8 @@ export default function App() {
     setErrorMsg("");
     try {
       const res = await senaiaApi.submitExercise(ejercicioId, opcion);
-      setExerciseResults((prev) => ({ ...prev, [ejercicioId]: res }));
+      saveExerciseResult(ejercicioId, res);
+      setResetNotice("");
     } catch (err) {
       setErrorMsg(err.message);
     }
@@ -110,13 +149,22 @@ export default function App() {
   );
 
   return (
-    <div style={{ maxWidth: "900px", margin: "0 auto", padding: "24px", fontFamily: "system-ui, sans-serif" }}>
-      <a href="#main-content">Saltar al contenido principal</a>
+    <div className="app-container">
+      <a className="skip-link" href="#main-content">
+        Saltar al contenido principal
+      </a>
 
-      <header>
+      <header className="app-header">
         <h1>SeñaIA</h1>
-        <p>Plataforma educativa de comunicación inclusiva (MVP)</p>
-        <p role="status">
+        <p className="app-subtitle">
+          Plataforma educativa de comunicación inclusiva (MVP)
+        </p>
+        <p
+          role="status"
+          className={`status-badge ${
+            backendOk === null ? "" : backendOk ? "ok" : "error"
+          }`}
+        >
           Estado del backend:{" "}
           {backendOk === null
             ? "Verificando..."
@@ -126,22 +174,20 @@ export default function App() {
         </p>
       </header>
 
-      <nav aria-label="Módulos de SeñaIA" role="tablist" style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "20px" }}>
-        {TABS.map((tab) => (
+      <nav aria-label="Módulos de SeñaIA" role="tablist" className="tablist">
+        {TABS.map((tab, index) => (
           <button
             key={tab.id}
+            ref={(el) => {
+              tabRefs.current[index] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            className="tab-btn"
             onClick={() => setActiveTab(tab.id)}
-            style={{
-              padding: "10px 14px",
-              fontWeight: activeTab === tab.id ? 700 : 400,
-              border: "2px solid #111827",
-              backgroundColor: activeTab === tab.id ? "#111827" : "#ffffff",
-              color: activeTab === tab.id ? "#ffffff" : "#111827",
-              cursor: "pointer",
-            }}
+            onKeyDown={(e) => handleTabKeyDown(e, index)}
           >
             {tab.label}
           </button>
@@ -149,20 +195,22 @@ export default function App() {
       </nav>
 
       {errorMsg && (
-        <div role="alert" style={{ padding: "12px", border: "2px solid #b91c1c", marginBottom: "16px" }}>
+        <div role="alert" className="alert-error">
           {errorMsg}
         </div>
       )}
 
       <main id="main-content">
         {activeTab === "braille" && (
-          <section aria-labelledby="title-braille">
+          <section className="panel" aria-labelledby="title-braille">
             <h2 id="title-braille">Academia Braille</h2>
-            <div style={{ display: "flex", gap: "8px", marginBottom: "16px" }}>
+            <div className="btn-row">
               {alphabet.map((item) => (
                 <button
                   key={item.letra}
                   type="button"
+                  className="btn"
+                  aria-pressed={selectedLetter === item.letra}
                   onClick={() => {
                     setSelectedLetter(item.letra);
                     setUserDots([]);
@@ -182,6 +230,16 @@ export default function App() {
                   descripcion={currentBrailleItem.descripcion_lector}
                 />
 
+                <div className="btn-row">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => speakText(currentBrailleItem.descripcion_lector)}
+                  >
+                    Escuchar descripción
+                  </button>
+                </div>
+
                 <form onSubmit={handleValidateBraille}>
                   <h3>Práctica interactiva: armá la letra {selectedLetter}</h3>
                   <BrailleCell
@@ -192,11 +250,25 @@ export default function App() {
                     onToggleDot={toggleDot}
                     interactive
                   />
-                  <button type="submit">Validar letra</button>
+                  <div className="btn-row">
+                    <button type="submit" className="btn btn-primary">
+                      Validar letra
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        setUserDots([]);
+                        setBrailleFeedback("");
+                      }}
+                    >
+                      Limpiar puntos
+                    </button>
+                  </div>
                 </form>
 
                 {brailleFeedback && (
-                  <p role="status" aria-live="polite">
+                  <p className="feedback-box" role="status" aria-live="polite">
                     {brailleFeedback}
                   </p>
                 )}
@@ -206,82 +278,128 @@ export default function App() {
         )}
 
         {activeTab === "lsa" && (
-          <section aria-labelledby="title-lsa">
+          <section className="panel" aria-labelledby="title-lsa">
             <h2 id="title-lsa">Academia LSA</h2>
             <p>
-              La LSA es una lengua natural con estructura gramatical propia (Ley 27.710), no un calco del español.
+              La LSA es una lengua natural con estructura gramatical propia (Ley
+              27.710), no un calco del español.
             </p>
-            <ul>
-              {vocabulary.map((item) => (
-                <li key={item.id} style={{ marginBottom: "16px" }}>
+
+            <div className="btn-row">
+              <label htmlFor="lsa-search" className="skip-link">
+                Buscar expresión en LSA
+              </label>
+              <input
+                id="lsa-search"
+                type="search"
+                className="input"
+                value={lsaSearch}
+                onChange={(e) => setLsaSearch(e.target.value)}
+                placeholder="Buscar expresión o contexto..."
+              />
+              <label htmlFor="lsa-cat">Categoría: </label>
+              <select
+                id="lsa-cat"
+                className="select"
+                value={lsaCategory}
+                onChange={(e) => setLsaCategory(e.target.value)}
+              >
+                <option value="">Todas</option>
+                {lsaCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <ul className="card-list">
+              {filteredVocabulary.map((item) => (
+                <li key={item.id} className="card">
                   <strong>{item.expresion}</strong> ({item.categoria})
                   <p>{item.contexto_linguistico}</p>
                   <p>{item.descripcion_accesible}</p>
                   <small>{item.nota_validacion}</small>
                 </li>
               ))}
+              {filteredVocabulary.length === 0 && (
+                <li className="card">
+                  No hay expresiones que coincidan con el filtro actual.
+                </li>
+              )}
             </ul>
           </section>
         )}
 
         {activeTab === "juegos" && (
-          <section aria-labelledby="title-juegos">
+          <section className="panel" aria-labelledby="title-juegos">
             <h2 id="title-juegos">Juegos y desafíos</h2>
-            {exercises.map((ej) => {
-              const resultado = exerciseResults[ej.id];
-              return (
-                <article key={ej.id} style={{ marginBottom: "20px", paddingBottom: "12px", borderBottom: "1px solid #d1d5db" }}>
-                  <h3>{ej.pregunta}</h3>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                    {ej.opciones.map((op) => (
-                      <button
-                        key={op}
-                        type="button"
-                        onClick={() => handleAnswerExercise(ej.id, op)}
-                      >
-                        {op}
-                      </button>
-                    ))}
-                  </div>
-                  {resultado && (
-                    <p role="status" aria-live="polite">
-                      {resultado.correcto ? "Correcto" : "Revisar"}: {resultado.explicacion}
-                    </p>
-                  )}
-                </article>
-              );
-            })}
+            <div className="card-list">
+              {exercises.map((ej) => {
+                const resultado = exerciseResults[ej.id];
+                return (
+                  <article key={ej.id} className="card">
+                    <h3>{ej.pregunta}</h3>
+                    <div className="btn-row">
+                      {ej.opciones.map((op) => (
+                        <button
+                          key={op}
+                          type="button"
+                          className="btn"
+                          aria-pressed={resultado?.opcion_elegida === op}
+                          onClick={() => handleAnswerExercise(ej.id, op)}
+                        >
+                          {op}
+                        </button>
+                      ))}
+                    </div>
+                    {resultado && (
+                      <p className="feedback-box" role="status" aria-live="polite">
+                        {resultado.correcto ? "Correcto" : "Revisar"}:{" "}
+                        {resultado.explicacion}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
           </section>
         )}
 
         {activeTab === "asistente" && (
-          <section aria-labelledby="title-asistente">
+          <section className="panel" aria-labelledby="title-asistente">
             <h2 id="title-asistente">Asistente IA</h2>
             <form onSubmit={handleAskAssistant}>
               <label htmlFor="pregunta-ia">Tu consulta sobre el MVP</label>
-              <br />
-              <input
-                id="pregunta-ia"
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ej: ¿Qué dice la Ley 27.710?"
-                style={{ width: "100%", maxWidth: "480px", padding: "8px", marginTop: "6px" }}
-              />
-              <div style={{ marginTop: "8px" }}>
+              <div className="btn-row">
+                <input
+                  id="pregunta-ia"
+                  type="text"
+                  className="input input-full"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Ej: ¿Qué dice la Ley 27.710?"
+                />
+              </div>
+              <div className="btn-row">
                 <label htmlFor="nivel-ia">Nivel: </label>
-                <select id="nivel-ia" value={level} onChange={(e) => setLevel(e.target.value)}>
+                <select
+                  id="nivel-ia"
+                  className="select"
+                  value={level}
+                  onChange={(e) => setLevel(e.target.value)}
+                >
                   <option value="inicial">Inicial</option>
                   <option value="intermedio">Intermedio</option>
                 </select>
-                <button type="submit" style={{ marginLeft: "8px" }}>
+                <button type="submit" className="btn btn-primary">
                   Consultar
                 </button>
               </div>
             </form>
 
             {assistantResponse && (
-              <div role="status" aria-live="polite" style={{ marginTop: "16px" }}>
+              <div className="feedback-box" role="status" aria-live="polite">
                 <p>{assistantResponse.respuesta}</p>
                 <small>{assistantResponse.limitacion}</small>
               </div>
@@ -290,11 +408,44 @@ export default function App() {
         )}
 
         {activeTab === "progreso" && (
-          <section aria-labelledby="title-progreso">
+          <section className="panel" aria-labelledby="title-progreso">
             <h2 id="title-progreso">Mi aprendizaje</h2>
-            <p>Progreso estimado de la sesión: <strong>{progresoPct}%</strong></p>
-            <p>Letras Braille validadas: {completedLetters.join(", ") || "Ninguna aún"}</p>
-            <p>Ejercicios acertados: {aciertosEjercicios} de {exercises.length}</p>
+            <p>
+              Progreso estimado en este dispositivo: <strong>{progresoPct}%</strong>
+            </p>
+            <p>
+              Letras Braille validadas:{" "}
+              {completedLetters.length ? completedLetters.join(", ") : "Ninguna aún"}
+            </p>
+            <p>
+              Ejercicios acertados: {aciertosEjercicios} de {exercises.length}
+            </p>
+
+            <div className="card">
+              <small>
+                Guardado local en este navegador (<code>localStorage</code>). No
+                requiere cuenta ni envía datos personales al servidor.
+              </small>
+            </div>
+
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  resetProgress();
+                  setResetNotice("Progreso reiniciado en este dispositivo.");
+                }}
+              >
+                Reiniciar progreso
+              </button>
+            </div>
+
+            {resetNotice && (
+              <p className="feedback-box" role="status" aria-live="polite">
+                {resetNotice}
+              </p>
+            )}
           </section>
         )}
       </main>

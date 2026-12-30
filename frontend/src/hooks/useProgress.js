@@ -31,7 +31,7 @@ export function useProgress() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
     } catch {
-      // Ignorar si el navegador bloquea storage
+      // Ignorar si localStorage no está disponible
     }
   }, [progress]);
 
