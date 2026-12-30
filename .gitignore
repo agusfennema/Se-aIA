@@ -1,4 +1,4 @@
-__pychache__/
+__pycache__/
 node_modules/
 backend/venv
 backend/app/data/__pycache__/

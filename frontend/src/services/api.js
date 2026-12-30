@@ -72,4 +72,9 @@ export const senaiaApi = {
       body: JSON.stringify({ tema, cantidad }),
     }),
 
+  getReadingGuides: (modulo = "") => {
+      const query = modulo ? `?modulo=${encodeURIComponent(modulo)}` : "";
+      return request(`/lectura${query}`);
+    },
+
 };

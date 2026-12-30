@@ -16,6 +16,23 @@
   --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 
+.letter-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 18px;
+}
+
+.letter-picker .btn {
+  min-width: 52px;
+  padding: 8px 10px;
+}
+
+.letter-picker .btn[aria-pressed="true"] {
+  background: var(--border-strong);
+  color: #ffffff;
+}
+
 /* Respeta preferencia del sistema por mayor contraste */
 @media (prefers-contrast: more) {
   :root {

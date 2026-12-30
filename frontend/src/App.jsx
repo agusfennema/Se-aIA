@@ -10,6 +10,80 @@ const TABS = [
   { id: "juegos", label: "3. Juegos y desafíos" },
   { id: "asistente", label: "4. Asistente IA" },
   { id: "progreso", label: "5. Mi aprendizaje" },
+  { id: "lectura", label: "6. Guías y lectura" },
+];
+
+const FALLBACK_GUIDES = [
+  {
+    id: "guia-braille-fundamentos",
+    titulo: "Cómo funciona la celda Braille de 6 puntos",
+    modulo: "braille",
+    tiempo_lectura: "3 min",
+    resumen: "Estructura de la celda, numeración de puntos y estrategias de lectura táctil.",
+    secciones: [
+      {
+        subtitulo: "Organización espacial",
+        parrafos: [
+          "La celda Braille estándar organiza 6 puntos en dos columnas de 3: columna izquierda (1, 2, 3 de arriba hacia abajo) y columna derecha (4, 5, 6 de arriba hacia abajo).",
+          "Al practicar en pantalla, conviene nombrar siempre la posición y el número del punto para no depender solo del color.",
+        ],
+      },
+      {
+        subtitulo: "Patrones frecuentes para memorizar",
+        parrafos: [
+          "Las primeras diez letras (A–J) usan solo las filas superior y media (puntos 1, 2, 4, 5).",
+          "Al sumar el punto 3 se forman las letras K–T, y al sumar los puntos 3 y 6 aparecen U–Z (con la Ñ en su posición del alfabeto español).",
+        ],
+      },
+    ],
+    nota_alcance: "Material introductorio de apoyo; la lectura táctil real requiere práctica con relieve físico.",
+  },
+  {
+    id: "guia-lsa-marco",
+    titulo: "LSA: lengua natural y marcas no manuales",
+    modulo: "lsa",
+    tiempo_lectura: "4 min",
+    resumen: "Diferencias con el español escrito, rol de la expresión facial y pautas de respeto.",
+    secciones: [
+      {
+        subtitulo: "No es español señado",
+        parrafos: [
+          "La Lengua de Señas Argentina (LSA) tiene gramática y sintaxis propias; no equivale a traducir palabra por palabra ni a deletrear todo.",
+          "En Argentina, la Ley 27.710 reconoce la LSA como lengua natural de las personas sordas.",
+        ],
+      },
+      {
+        subtitulo: "Componentes manuales y no manuales",
+        parrafos: [
+          "El sentido de una seña combina configuración de la mano, ubicación, movimiento y orientación con elementos no manuales: cejas, mirada, postura y expresión facial.",
+          "Si necesitás pedir aclaración, priorizá el contacto visual y solicitá repetir o bajar el ritmo.",
+        ],
+      },
+    ],
+    nota_alcance: "Guía conceptual; los videos y ejemplos finales requieren validación por referentes de LSA.",
+  },
+  {
+    id: "guia-wcag-inclusion",
+    titulo: "Diseño accesible en interfaces educativas",
+    modulo: "accesibilidad",
+    tiempo_lectura: "3 min",
+    resumen: "Teclado, lectores de pantalla, contraste y redundancia sensorial en SeñaIA.",
+    secciones: [
+      {
+        subtitulo: "Nunca dependas de un solo sentido",
+        parrafos: [
+          "Toda celda o tarjeta debe ofrecer texto alternativo descriptivo y, cuando aporte, lectura opcional con síntesis de voz.",
+        ],
+      },
+      {
+        subtitulo: "Navegación predecible",
+        parrafos: [
+          "Conservá el foco visible, objetivos táctiles cómodos y regiones de anuncio para validar acciones sin interrumpir el flujo.",
+        ],
+      },
+    ],
+    nota_alcance: "Criterios orientativos alineados con WCAG 2.2 para el MVP.",
+  },
 ];
 
 export default function App() {
@@ -31,6 +105,11 @@ export default function App() {
   // Juegos
   const [exercises, setExercises] = useState([]);
 
+  // Lectura
+  const [guides, setGuides] = useState(FALLBACK_GUIDES);
+  const [guideModule, setGuideModule] = useState("");
+  const [guideSearch, setGuideSearch] = useState("");
+
   // Asistente
   const [question, setQuestion] = useState("");
   const [level, setLevel] = useState("inicial");
@@ -49,16 +128,25 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
+    const fetchGuides =
+      typeof senaiaApi.getReadingGuides === "function"
+        ? senaiaApi.getReadingGuides().catch(() => FALLBACK_GUIDES)
+        : Promise.resolve(FALLBACK_GUIDES);
+
     Promise.all([
       senaiaApi.getHealth().then(() => true).catch(() => false),
       senaiaApi.getBrailleAlphabet().catch(() => []),
       senaiaApi.getLsaVocabulary().catch(() => []),
       senaiaApi.getExercises().catch(() => []),
-    ]).then(([health, brailleData, lsaData, exData]) => {
+      fetchGuides,
+    ]).then(([health, brailleData, lsaData, exData, guidesData]) => {
       setBackendOk(health);
       setAlphabet(brailleData);
       setVocabulary(lsaData);
       setExercises(exData);
+      if (Array.isArray(guidesData) && guidesData.length > 0) {
+        setGuides(guidesData);
+      }
     });
   }, []);
 
@@ -84,6 +172,23 @@ export default function App() {
     const set = new Set(vocabulary.map((item) => item.categoria).filter(Boolean));
     return Array.from(set);
   }, [vocabulary]);
+
+  const filteredGuides = useMemo(() => {
+    const term = guideSearch.trim().toLowerCase();
+    return guides.filter((g) => {
+      const okMod = !guideModule || g.modulo === guideModule;
+      const textoSecciones = (g.secciones || [])
+        .flatMap((s) => [s.subtitulo, ...(s.parrafos || [])])
+        .join(" ")
+        .toLowerCase();
+      const okTerm =
+        !term ||
+        g.titulo?.toLowerCase().includes(term) ||
+        g.resumen?.toLowerCase().includes(term) ||
+        textoSecciones.includes(term);
+      return okMod && okTerm;
+    });
+  }, [guides, guideModule, guideSearch]);
 
   const handleTabKeyDown = (e, index) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -119,7 +224,7 @@ export default function App() {
     setErrorMsg("");
     try {
       const res = await senaiaApi.submitExercise(ejercicioId, opcion);
-      saveExerciseResult(ejercicioId, res);
+      saveExerciseResult(ejercicioId, { ...res, opcion_elegida: opcion });
       setResetNotice("");
     } catch (err) {
       setErrorMsg(err.message);
@@ -446,6 +551,95 @@ export default function App() {
                 {resetNotice}
               </p>
             )}
+          </section>
+        )}
+
+        {activeTab === "lectura" && (
+          <section className="panel" aria-labelledby="title-lectura">
+            <h2 id="title-lectura">Guías y lectura</h2>
+            <p>
+              Material de estudio integrado para repasar conceptos antes o
+              después de practicar.
+            </p>
+
+            <div className="btn-row">
+              <label htmlFor="guide-search" className="skip-link">
+                Buscar en las guías
+              </label>
+              <input
+                id="guide-search"
+                type="search"
+                className="input"
+                value={guideSearch}
+                onChange={(e) => setGuideSearch(e.target.value)}
+                placeholder="Buscar tema o palabra clave..."
+              />
+              <label htmlFor="guide-mod">Módulo: </label>
+              <select
+                id="guide-mod"
+                className="select"
+                value={guideModule}
+                onChange={(e) => setGuideModule(e.target.value)}
+              >
+                <option value="">Todos</option>
+                <option value="braille">Braille</option>
+                <option value="lsa">LSA</option>
+                <option value="accesibilidad">Accesibilidad</option>
+              </select>
+            </div>
+
+            <div className="card-list">
+              {filteredGuides.map((guia) => {
+                const textoCompleto = [
+                  guia.titulo,
+                  guia.resumen,
+                  ...(guia.secciones || []).flatMap((s) => [
+                    s.subtitulo,
+                    ...(s.parrafos || []),
+                  ]),
+                ].join(". ");
+
+                return (
+                  <article key={guia.id} className="card">
+                    <h3>{guia.titulo}</h3>
+                    <p>
+                      <small>
+                        Módulo: {guia.modulo} · Lectura estimada:{" "}
+                        {guia.tiempo_lectura}
+                      </small>
+                    </p>
+                    <p>
+                      <strong>Resumen:</strong> {guia.resumen}
+                    </p>
+
+                    {(guia.secciones || []).map((sec) => (
+                      <section key={sec.subtitulo} style={{ marginTop: "12px" }}>
+                        <h4>{sec.subtitulo}</h4>
+                        {(sec.parrafos || []).map((p, idx) => (
+                          <p key={idx}>{p}</p>
+                        ))}
+                      </section>
+                    ))}
+
+                    <div className="btn-row">
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => speakText(textoCompleto)}
+                      >
+                        Escuchar guía
+                      </button>
+                    </div>
+                    <small>{guia.nota_alcance}</small>
+                  </article>
+                );
+              })}
+              {filteredGuides.length === 0 && (
+                <div className="card">
+                  No hay guías que coincidan con el filtro actual.
+                </div>
+              )}
+            </div>
           </section>
         )}
       </main>

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 
-from app.routes import assistant, braille, exercises, lsa
+from app.routes import assistant, braille, exercises, lsa, lectura
 
 app = FastAPI(
     title="SeñaIA API",
@@ -28,7 +28,11 @@ app.include_router(braille.router)
 app.include_router(lsa.router)
 app.include_router(exercises.router)
 app.include_router(assistant.router)
-
+app.include_router(braille.router)
+app.include_router(lsa.router)
+app.include_router(exercises.router)
+app.include_router(assistant.router)
+app.include_router(lectura.router)
 
 @app.get("/")
 def home():
