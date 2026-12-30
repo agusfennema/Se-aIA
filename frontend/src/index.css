@@ -1,0 +1,295 @@
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --text: #0f172a;
+  --muted: #475569;
+  --border: #cbd5e1;
+  --border-strong: #0f172a;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-text: #ffffff;
+  --danger-bg: #fef2f2;
+  --danger-border: #b91c1c;
+  --danger-text: #991b1b;
+  --focus: #2563eb;
+  --radius: 10px;
+  --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+/* Respeta preferencia del sistema por mayor contraste */
+@media (prefers-contrast: more) {
+  :root {
+    --bg: #ffffff;
+    --border: #0f172a;
+    --muted: #1e293b;
+    --primary: #064e3b;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* Enlace accesible para saltar directo al contenido */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--border-strong);
+  color: #ffffff;
+  padding: 10px 16px;
+  z-index: 100;
+  font-weight: 600;
+}
+.skip-link:focus {
+  left: 16px;
+  top: 16px;
+  border-radius: 6px;
+}
+
+/* Foco visible claro para navegación por teclado (WCAG 2.2) */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.app-container {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.app-header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--border);
+}
+
+.app-header h1 {
+  margin: 0 0 4px;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.app-subtitle {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.status-badge {
+  display: inline-block;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+.status-badge.ok {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.status-badge.error {
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+  background: var(--danger-bg);
+}
+
+/* Navegación por pestañas */
+.tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.tab-btn {
+  padding: 10px 14px;
+  min-height: 44px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tab-btn:hover {
+  background: #e2e8f0;
+}
+
+.tab-btn[aria-selected="true"] {
+  background: var(--border-strong);
+  color: #ffffff;
+}
+
+/* Alertas y paneles */
+.alert-error {
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border: 2px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-radius: var(--radius);
+  font-weight: 500;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+
+.panel h2 {
+  margin-top: 0;
+  font-size: 1.45rem;
+}
+
+/* Botones generales y formularios */
+.btn {
+  padding: 10px 16px;
+  min-height: 44px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: #e2e8f0;
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.input,
+.select {
+  padding: 10px 12px;
+  min-height: 44px;
+  font-size: 1rem;
+  border: 2px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.input-full {
+  width: 100%;
+  max-width: 480px;
+}
+
+/* Tarjetas de LSA y Ejercicios */
+.card-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: grid;
+  gap: 12px;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--primary);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: var(--bg);
+}
+
+.card small {
+  color: var(--muted);
+}
+
+.feedback-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 2px solid var(--primary);
+  background: #f0fdfa;
+  font-weight: 500;
+}
+
+/* Celda Braille */
+.braille-figure {
+  margin: 16px 0;
+}
+
+.braille-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 52px);
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  width: fit-content;
+  background: var(--bg);
+}
+
+.braille-dot {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 1rem;
+  border: 2px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text);
+}
+
+.braille-dot.active {
+  background: var(--border-strong);
+  color: #ffffff;
+}
+
+button.braille-dot {
+  cursor: pointer;
+}
+
+button.braille-dot[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+/* Respeta preferencia por menos animaciones */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

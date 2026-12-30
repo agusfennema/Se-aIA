@@ -1,0 +1,5 @@
+__pychache__/
+node_modules/
+backend/venv
+backend/app/data/__pycache__/
+backend/app/models/__pycache__/
